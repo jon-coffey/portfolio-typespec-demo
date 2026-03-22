@@ -1,0 +1,29 @@
+{
+  "name": "portfolio-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "start": "ng serve",
+    "build": "ng build",
+    "generate:types": "node ./scripts/generate-types.mjs"
+  },
+  "dependencies": {
+    "@angular/animations": "^20.0.0",
+    "@angular/common": "^20.0.0",
+    "@angular/compiler": "^20.0.0",
+    "@angular/core": "^20.0.0",
+    "@angular/forms": "^20.0.0",
+    "@angular/platform-browser": "^20.0.0",
+    "@angular/platform-browser-dynamic": "^20.0.0",
+    "rxjs": "^7.8.1",
+    "tslib": "^2.6.3",
+    "zone.js": "^0.15.1"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "^20.0.0",
+    "@angular/cli": "^20.0.0",
+    "@angular/compiler-cli": "^20.0.0",
+    "openapi-typescript": "^7.8.0",
+    "typescript": "^5.8.2"
+  }
+}

@@ -1,0 +1,735 @@
+<main class="page">
+  <header class="hero">
+    <p class="eyebrow">Spec-Driven Development Demo</p>
+    <h1>Portfolio Management</h1>
+    <p>FastAPI + PostgreSQL + Angular Signals + TypeSpec + GraphQL</p>
+    <div class="hero-actions">
+      <button (click)="refreshAll()" [disabled]="loading() || submitting()">Alles aktualisieren</button>
+      <button class="ghost" (click)="toggleComposer()">
+        {{ showComposer() ? 'Anlegen ausblenden' : 'Anlegen einblenden' }}
+      </button>
+      <a class="ghost-link" [href]="graphQlUrl" target="_blank" rel="noreferrer">GraphQL Explorer öffnen</a>
+    </div>
+  </header>
+
+  <nav class="tabs panel">
+    <button class="ghost" [class.active-tab]="activeView() === 'products'" (click)="setActiveView('products')">
+      Produkte ({{ productCount() }})
+    </button>
+    <button class="ghost" [class.active-tab]="activeView() === 'services'" (click)="setActiveView('services')">
+      Services ({{ serviceCount() }})
+    </button>
+    <button class="ghost" [class.active-tab]="activeView() === 'people'" (click)="setActiveView('people')">
+      People ({{ peopleCount() }})
+    </button>
+    <button class="ghost" [class.active-tab]="activeView() === 'technologies'" (click)="setActiveView('technologies')">
+      Technologien ({{ technologiesCount() }})
+    </button>
+    <button class="ghost" [class.active-tab]="activeView() === 'integrations'" (click)="setActiveView('integrations')">
+      Integrationen ({{ integrationsCount() }})
+    </button>
+    <button class="ghost" [class.active-tab]="activeView() === 'insights'" (click)="setActiveView('insights')">
+      Insights
+    </button>
+    <button class="ghost" [class.active-tab]="activeView() === 'graphql'" (click)="setActiveView('graphql')">
+      GraphQL
+    </button>
+  </nav>
+
+  @if (error()) {
+    <section class="panel panel-danger">
+      <div class="row-between">
+        <strong>Hinweis</strong>
+        <button class="ghost" (click)="clearError()">Schließen</button>
+      </div>
+      <p class="error">{{ error() }}</p>
+    </section>
+  }
+
+  @if (activeView() === 'products') {
+    <section class="panel workspace" [class.workspace-catalog-only]="!showComposer()">
+      @if (showComposer()) {
+        <aside class="composer">
+          <h2>Neues Produkt</h2>
+          <div class="grid two-col">
+            <label>
+              Name
+              <input [ngModel]="productDraft().name" (ngModelChange)="updateProductDraft('name', $event)" />
+            </label>
+            <label>
+              Slug
+              <input [ngModel]="productDraft().slug" (ngModelChange)="updateProductDraft('slug', $event)" />
+            </label>
+            <label>
+              Target Market
+              <input [ngModel]="productDraft().targetMarket" (ngModelChange)="updateProductDraft('targetMarket', $event)" />
+            </label>
+            <label>
+              Lifecycle
+              <select [ngModel]="productDraft().lifecyclePhase" (ngModelChange)="updateProductDraft('lifecyclePhase', $event)">
+                <option value="idea">idea</option>
+                <option value="mvp">mvp</option>
+                <option value="growth">growth</option>
+                <option value="mature">mature</option>
+              </select>
+            </label>
+            <label class="span-2">
+              Owner Team
+              <input [ngModel]="productDraft().ownerTeam" (ngModelChange)="updateProductDraft('ownerTeam', $event)" />
+            </label>
+            <label class="span-2">
+              Languages
+              <input [ngModel]="productLanguagesInput()" (ngModelChange)="updateProductLanguages($event)" />
+            </label>
+            <label class="span-2">
+              Description
+              <textarea rows="2" [ngModel]="productDraft().description" (ngModelChange)="updateProductDraft('description', $event)"></textarea>
+            </label>
+            <label class="span-2">
+              Vision
+              <textarea rows="2" [ngModel]="productDraft().vision" (ngModelChange)="updateProductDraft('vision', $event)"></textarea>
+            </label>
+            <label class="span-2">
+              Metadata (JSON)
+              <textarea rows="3" [ngModel]="productMetadataInput()" (ngModelChange)="updateProductMetadata($event)"></textarea>
+            </label>
+          </div>
+          <button (click)="createProduct()" [disabled]="submitting()">Produkt anlegen</button>
+        </aside>
+      }
+
+      <div class="catalog">
+        <ul class="cards compact">
+          @for (product of products(); track product.id) {
+            <li [class.selected-card]="productEditId() === product.id">
+              <h3>{{ product.name }}</h3>
+              <p>{{ product.targetMarket }} · {{ product.lifecyclePhase }}</p>
+              <small>{{ product.slug }} · {{ product.languages.join(', ') }}</small>
+              <small>Provided by: {{ joinServicesProviding(product.id) }}</small>
+              <small>Contributed by: {{ joinServicesContributing(product.id) }}</small>
+              <button class="ghost" (click)="startEditProduct(product)">Bearbeiten</button>
+            </li>
+          }
+        </ul>
+
+        @if (productEditDraft()) {
+          <section class="editor">
+            <div class="row-between">
+              <h3>Produkt bearbeiten</h3>
+              <button class="ghost" (click)="cancelEditProduct()">Schließen</button>
+            </div>
+            <div class="grid two-col">
+              <label>
+                Name
+                <input [ngModel]="productEditDraft()!.name" (ngModelChange)="updateProductEdit('name', $event)" />
+              </label>
+              <label>
+                Slug
+                <input [ngModel]="productEditDraft()!.slug" (ngModelChange)="updateProductEdit('slug', $event)" />
+              </label>
+              <label>
+                Target Market
+                <input [ngModel]="productEditDraft()!.targetMarket" (ngModelChange)="updateProductEdit('targetMarket', $event)" />
+              </label>
+              <label>
+                Lifecycle
+                <select [ngModel]="productEditDraft()!.lifecyclePhase" (ngModelChange)="updateProductEdit('lifecyclePhase', $event)">
+                  <option value="idea">idea</option>
+                  <option value="mvp">mvp</option>
+                  <option value="growth">growth</option>
+                  <option value="mature">mature</option>
+                </select>
+              </label>
+              <label class="span-2">
+                Owner Team
+                <input [ngModel]="productEditDraft()!.ownerTeam" (ngModelChange)="updateProductEdit('ownerTeam', $event)" />
+              </label>
+              <label class="span-2">
+                Languages
+                <input [ngModel]="productEditLanguagesInput()" (ngModelChange)="updateProductEditLanguages($event)" />
+              </label>
+              <label class="span-2">
+                Description
+                <textarea rows="2" [ngModel]="productEditDraft()!.description" (ngModelChange)="updateProductEdit('description', $event)"></textarea>
+              </label>
+              <label class="span-2">
+                Vision
+                <textarea rows="2" [ngModel]="productEditDraft()!.vision" (ngModelChange)="updateProductEdit('vision', $event)"></textarea>
+              </label>
+              <label class="span-2">
+                Metadata (JSON)
+                <textarea rows="3" [ngModel]="productEditMetadataInput()" (ngModelChange)="updateProductEditMetadata($event)"></textarea>
+              </label>
+            </div>
+            <button (click)="saveProductEdit()" [disabled]="submitting()">Änderungen speichern</button>
+          </section>
+        }
+      </div>
+    </section>
+  }
+
+  @if (activeView() === 'services') {
+    <section class="panel workspace" [class.workspace-catalog-only]="!showComposer()">
+      @if (showComposer()) {
+        <aside class="composer">
+          <h2>Neuer Service</h2>
+          <div class="grid two-col">
+            <label>
+              Name
+              <input [ngModel]="serviceDraft().name" (ngModelChange)="updateServiceDraft('name', $event)" />
+            </label>
+            <label>
+              Slug
+              <input [ngModel]="serviceDraft().slug" (ngModelChange)="updateServiceDraft('slug', $event)" />
+            </label>
+            <label class="span-2">
+              Service Type
+              <select [ngModel]="serviceDraft().serviceType" (ngModelChange)="updateServiceDraft('serviceType', $event)">
+                <option value="shared">shared</option>
+                <option value="administrative">administrative</option>
+                <option value="enablement">enablement</option>
+              </select>
+            </label>
+            <label class="span-2">
+              Description
+              <textarea rows="2" [ngModel]="serviceDraft().description" (ngModelChange)="updateServiceDraft('description', $event)"></textarea>
+            </label>
+          </div>
+          <p class="subheading">Services, die Produkte bereitstellen</p>
+          <div class="chip-list">
+            @for (product of products(); track product.id) {
+              <label class="chip">
+                <input type="checkbox" [checked]="isServiceProvidedProductSelected(product.id)" (change)="toggleServiceProvidedProduct(product.id)" />
+                <span>{{ product.name }}</span>
+              </label>
+            }
+          </div>
+          <p class="subheading">Services, die zu Produkten beitragen</p>
+          <div class="chip-list">
+            @for (product of products(); track product.id) {
+              <label class="chip">
+                <input type="checkbox" [checked]="isServiceContributingProductSelected(product.id)" (change)="toggleServiceContributingProduct(product.id)" />
+                <span>{{ product.name }}</span>
+              </label>
+            }
+          </div>
+          <button (click)="createService()" [disabled]="submitting()">Service anlegen</button>
+        </aside>
+      }
+
+      <div class="catalog">
+        <ul class="cards compact">
+          @for (service of services(); track service.id) {
+            <li [class.selected-card]="serviceEditId() === service.id">
+              <h3>Service: {{ service.name }}</h3>
+              <p>{{ service.serviceType }}</p>
+              <small>Provides: {{ joinProvidedProducts(service) }}</small>
+              <small>Contributes: {{ joinContributingProducts(service) }}</small>
+              <button class="ghost" (click)="startEditService(service)">Bearbeiten</button>
+            </li>
+          }
+        </ul>
+
+        @if (serviceEditDraft()) {
+          <section class="editor">
+            <div class="row-between">
+              <h3>Service bearbeiten</h3>
+              <button class="ghost" (click)="cancelEditService()">Schließen</button>
+            </div>
+            <div class="grid two-col">
+              <label>
+                Name
+                <input [ngModel]="serviceEditDraft()!.name" (ngModelChange)="updateServiceEdit('name', $event)" />
+              </label>
+              <label>
+                Slug
+                <input [ngModel]="serviceEditDraft()!.slug" (ngModelChange)="updateServiceEdit('slug', $event)" />
+              </label>
+              <label class="span-2">
+                Service Type
+                <select [ngModel]="serviceEditDraft()!.serviceType" (ngModelChange)="updateServiceEdit('serviceType', $event)">
+                  <option value="shared">shared</option>
+                  <option value="administrative">administrative</option>
+                  <option value="enablement">enablement</option>
+                </select>
+              </label>
+              <label class="span-2">
+                Description
+                <textarea rows="2" [ngModel]="serviceEditDraft()!.description" (ngModelChange)="updateServiceEdit('description', $event)"></textarea>
+              </label>
+            </div>
+            <p class="subheading">Bereitgestellte Produkte</p>
+            <div class="chip-list">
+              @for (product of products(); track product.id) {
+                <label class="chip">
+                  <input type="checkbox" [checked]="isServiceEditProvidedProductSelected(product.id)" (change)="toggleServiceEditProvidedProduct(product.id)" />
+                  <span>{{ product.name }}</span>
+                </label>
+              }
+            </div>
+            <p class="subheading">Beitragende Produkte</p>
+            <div class="chip-list">
+              @for (product of products(); track product.id) {
+                <label class="chip">
+                  <input type="checkbox" [checked]="isServiceEditContributingProductSelected(product.id)" (change)="toggleServiceEditContributingProduct(product.id)" />
+                  <span>{{ product.name }}</span>
+                </label>
+              }
+            </div>
+            <button (click)="saveServiceEdit()" [disabled]="submitting()">Änderungen speichern</button>
+          </section>
+        }
+      </div>
+    </section>
+  }
+
+  @if (activeView() === 'people') {
+    <section class="panel workspace" [class.workspace-catalog-only]="!showComposer()">
+      @if (showComposer()) {
+        <aside class="composer">
+          <h2>Neue Person</h2>
+          <div class="grid two-col">
+            <label>
+              Full Name
+              <input [ngModel]="personDraft().fullName" (ngModelChange)="updatePersonDraft('fullName', $event)" />
+            </label>
+            <label>
+              E-Mail
+              <input [ngModel]="personDraft().email" (ngModelChange)="updatePersonDraft('email', $event)" />
+            </label>
+            <label class="span-2">
+              Rolle
+              <input [ngModel]="personDraft().role" (ngModelChange)="updatePersonDraft('role', $event)" />
+            </label>
+          </div>
+
+          <div class="row-between">
+            <p class="subheading">Zuordnungen zu Produkt oder Service</p>
+            <button class="ghost" (click)="addPersonDraftAssignment()">+ Zuordnung</button>
+          </div>
+          @if (personDraft().workAssignments.length === 0) {
+            <p class="subheading">Noch keine Zuordnung.</p>
+          }
+          @for (assignment of personDraft().workAssignments; track $index) {
+            <div class="assignment-row assignment-row-wide">
+              <label>
+                Typ
+                <select [ngModel]="assignment.targetType" (ngModelChange)="updatePersonDraftAssignmentType($index, $event)">
+                  <option value="product">Produkt</option>
+                  <option value="service">Service</option>
+                </select>
+              </label>
+              <label>
+                Ziel
+                <select [ngModel]="assignment.targetId" (ngModelChange)="updatePersonDraftAssignmentTarget($index, $event)">
+                  @for (target of availableAssignmentTargets(personDraft().workAssignments, $index, assignment.targetType); track target.id) {
+                    <option [value]="target.id">{{ target.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                Allocation %
+                <input type="number" min="1" max="100" [ngModel]="assignment.allocationPercent" (ngModelChange)="updatePersonDraftAssignmentAllocation($index, +$event)" />
+              </label>
+              <button class="ghost" (click)="removePersonDraftAssignment($index)">Entfernen</button>
+            </div>
+          }
+          <p class="subheading">Gesamt: {{ workAssignmentTotal(personDraft().workAssignments) }}%</p>
+          <button (click)="createPerson()" [disabled]="submitting()">Person anlegen</button>
+        </aside>
+      }
+
+      <div class="catalog">
+        <ul class="cards compact">
+          @for (person of people(); track person.id) {
+            <li [class.selected-card]="personEditId() === person.id">
+              <h3>{{ person.fullName }}</h3>
+              <p>{{ person.role }}</p>
+              <small>{{ person.email }}</small>
+              <small>Zugeordnet: {{ workAssignmentSummary(person) }}</small>
+              <button class="ghost" (click)="startEditPerson(person)">Bearbeiten</button>
+            </li>
+          }
+        </ul>
+
+        @if (personEditDraft()) {
+          <section class="editor">
+            <div class="row-between">
+              <h3>Person bearbeiten</h3>
+              <button class="ghost" (click)="cancelEditPerson()">Schließen</button>
+            </div>
+            <div class="grid two-col">
+              <label>
+                Full Name
+                <input [ngModel]="personEditDraft()!.fullName" (ngModelChange)="updatePersonEdit('fullName', $event)" />
+              </label>
+              <label>
+                E-Mail
+                <input [ngModel]="personEditDraft()!.email" (ngModelChange)="updatePersonEdit('email', $event)" />
+              </label>
+              <label class="span-2">
+                Rolle
+                <input [ngModel]="personEditDraft()!.role" (ngModelChange)="updatePersonEdit('role', $event)" />
+              </label>
+            </div>
+            <div class="row-between">
+              <p class="subheading">Zuordnungen zu Produkt oder Service</p>
+              <button class="ghost" (click)="addPersonEditAssignment()">+ Zuordnung</button>
+            </div>
+            @if ((personEditDraft()!.workAssignments ?? []).length === 0) {
+              <p class="subheading">Noch keine Zuordnung.</p>
+            }
+            @for (assignment of personEditDraft()!.workAssignments ?? []; track $index) {
+              <div class="assignment-row assignment-row-wide">
+                <label>
+                  Typ
+                  <select [ngModel]="assignment.targetType" (ngModelChange)="updatePersonEditAssignmentType($index, $event)">
+                    <option value="product">Produkt</option>
+                    <option value="service">Service</option>
+                  </select>
+                </label>
+                <label>
+                  Ziel
+                  <select [ngModel]="assignment.targetId" (ngModelChange)="updatePersonEditAssignmentTarget($index, $event)">
+                    @for (target of availableAssignmentTargets(personEditDraft()!.workAssignments ?? [], $index, assignment.targetType); track target.id) {
+                      <option [value]="target.id">{{ target.label }}</option>
+                    }
+                  </select>
+                </label>
+                <label>
+                  Allocation %
+                  <input type="number" min="1" max="100" [ngModel]="assignment.allocationPercent" (ngModelChange)="updatePersonEditAssignmentAllocation($index, +$event)" />
+                </label>
+                <button class="ghost" (click)="removePersonEditAssignment($index)">Entfernen</button>
+              </div>
+            }
+            <p class="subheading">Gesamt: {{ workAssignmentTotal(personEditDraft()!.workAssignments ?? []) }}%</p>
+            <button (click)="savePersonEdit()" [disabled]="submitting()">Änderungen speichern</button>
+          </section>
+        }
+      </div>
+    </section>
+  }
+
+  @if (activeView() === 'technologies') {
+    <section class="panel workspace" [class.workspace-catalog-only]="!showComposer()">
+      @if (showComposer()) {
+        <aside class="composer">
+          <h2>Neue Technologie</h2>
+          <div class="grid two-col">
+            <label>
+              Name
+              <input [ngModel]="technologyDraft().name" (ngModelChange)="updateTechnologyDraft('name', $event)" />
+            </label>
+            <label>
+              Kategorie
+              <input [ngModel]="technologyDraft().category" (ngModelChange)="updateTechnologyDraft('category', $event)" />
+            </label>
+            <label class="span-2">
+              Maturity
+              <select [ngModel]="technologyDraft().maturity" (ngModelChange)="updateTechnologyDraft('maturity', $event)">
+                <option value="adopt">adopt</option>
+                <option value="trial">trial</option>
+                <option value="assess">assess</option>
+                <option value="hold">hold</option>
+              </select>
+            </label>
+          </div>
+          <p class="subheading">Eingesetzt in Produkten</p>
+          <div class="chip-list">
+            @for (product of products(); track product.id) {
+              <label class="chip">
+                <input type="checkbox" [checked]="isTechnologyProductSelected(product.id)" (change)="toggleTechnologyProduct(product.id)" />
+                <span>{{ product.name }}</span>
+              </label>
+            }
+          </div>
+          <button (click)="createTechnology()" [disabled]="submitting()">Technologie anlegen</button>
+        </aside>
+      }
+
+      <div class="catalog">
+        <ul class="cards compact">
+          @for (technology of technologies(); track technology.id) {
+            <li [class.selected-card]="technologyEditId() === technology.id">
+              <h3>{{ technology.name }}</h3>
+              <p>{{ technology.category }} · {{ technology.maturity }}</p>
+              <small>{{ joinNames(technology.productIds) || 'keine Produktzuordnung' }}</small>
+              <button class="ghost" (click)="startEditTechnology(technology)">Bearbeiten</button>
+            </li>
+          }
+        </ul>
+
+        @if (technologyEditDraft()) {
+          <section class="editor">
+            <div class="row-between">
+              <h3>Technologie bearbeiten</h3>
+              <button class="ghost" (click)="cancelEditTechnology()">Schließen</button>
+            </div>
+            <div class="grid two-col">
+              <label>
+                Name
+                <input [ngModel]="technologyEditDraft()!.name" (ngModelChange)="updateTechnologyEdit('name', $event)" />
+              </label>
+              <label>
+                Kategorie
+                <input [ngModel]="technologyEditDraft()!.category" (ngModelChange)="updateTechnologyEdit('category', $event)" />
+              </label>
+              <label class="span-2">
+                Maturity
+                <select [ngModel]="technologyEditDraft()!.maturity" (ngModelChange)="updateTechnologyEdit('maturity', $event)">
+                  <option value="adopt">adopt</option>
+                  <option value="trial">trial</option>
+                  <option value="assess">assess</option>
+                  <option value="hold">hold</option>
+                </select>
+              </label>
+            </div>
+            <p class="subheading">Produkt-Zuordnung</p>
+            <div class="chip-list">
+              @for (product of products(); track product.id) {
+                <label class="chip">
+                  <input type="checkbox" [checked]="isTechnologyEditProductSelected(product.id)" (change)="toggleTechnologyEditProduct(product.id)" />
+                  <span>{{ product.name }}</span>
+                </label>
+              }
+            </div>
+            <button (click)="saveTechnologyEdit()" [disabled]="submitting()">Änderungen speichern</button>
+          </section>
+        }
+      </div>
+    </section>
+  }
+
+  @if (activeView() === 'integrations') {
+    <section class="panel workspace" [class.workspace-catalog-only]="!showComposer()">
+      @if (showComposer()) {
+        <aside class="composer">
+          <h2>Neue Integration</h2>
+          <div class="grid two-col">
+            <label>
+              Source Product
+              <select [ngModel]="integrationDraft().sourceProductId" (ngModelChange)="updateIntegrationDraft('sourceProductId', $event)">
+                <option value="">Bitte wählen</option>
+                @for (product of products(); track product.id) {
+                  <option [value]="product.id">{{ product.name }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Target Product
+              <select [ngModel]="integrationDraft().targetProductId" (ngModelChange)="updateIntegrationDraft('targetProductId', $event)">
+                <option value="">Bitte wählen</option>
+                @for (product of products(); track product.id) {
+                  <option [value]="product.id">{{ product.name }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              Integration Type
+              <select [ngModel]="integrationDraft().integrationType" (ngModelChange)="updateIntegrationDraft('integrationType', $event)">
+                <option value="api">api</option>
+                <option value="event">event</option>
+                <option value="batch">batch</option>
+              </select>
+            </label>
+            <label>
+              Protocol
+              <input [ngModel]="integrationDraft().protocol" (ngModelChange)="updateIntegrationDraft('protocol', $event)" />
+            </label>
+            <label class="span-2">
+              Notes
+              <textarea rows="2" [ngModel]="integrationDraft().notes" (ngModelChange)="updateIntegrationDraft('notes', $event)"></textarea>
+            </label>
+          </div>
+          <button (click)="createIntegration()" [disabled]="submitting()">Integration anlegen</button>
+        </aside>
+      }
+
+      <div class="catalog">
+        <ul class="cards compact">
+          @for (integration of integrations(); track integration.id) {
+            <li [class.selected-card]="integrationEditId() === integration.id">
+              <h3>{{ productNameById(integration.sourceProductId) }} → {{ productNameById(integration.targetProductId) }}</h3>
+              <p>{{ integration.integrationType }} · {{ integration.protocol }}</p>
+              <small>{{ integration.notes || 'keine Notizen' }}</small>
+              <button class="ghost" (click)="startEditIntegration(integration)">Bearbeiten</button>
+            </li>
+          }
+        </ul>
+
+        @if (integrationEditDraft()) {
+          <section class="editor">
+            <div class="row-between">
+              <h3>Integration bearbeiten</h3>
+              <button class="ghost" (click)="cancelEditIntegration()">Schließen</button>
+            </div>
+            <div class="grid two-col">
+              <label>
+                Source Product
+                <select [ngModel]="integrationEditDraft()!.sourceProductId" (ngModelChange)="updateIntegrationEdit('sourceProductId', $event)">
+                  <option value="">Bitte wählen</option>
+                  @for (product of products(); track product.id) {
+                    <option [value]="product.id">{{ product.name }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                Target Product
+                <select [ngModel]="integrationEditDraft()!.targetProductId" (ngModelChange)="updateIntegrationEdit('targetProductId', $event)">
+                  <option value="">Bitte wählen</option>
+                  @for (product of products(); track product.id) {
+                    <option [value]="product.id">{{ product.name }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                Integration Type
+                <select [ngModel]="integrationEditDraft()!.integrationType" (ngModelChange)="updateIntegrationEdit('integrationType', $event)">
+                  <option value="api">api</option>
+                  <option value="event">event</option>
+                  <option value="batch">batch</option>
+                </select>
+              </label>
+              <label>
+                Protocol
+                <input [ngModel]="integrationEditDraft()!.protocol" (ngModelChange)="updateIntegrationEdit('protocol', $event)" />
+              </label>
+              <label class="span-2">
+                Notes
+                <textarea rows="2" [ngModel]="integrationEditDraft()!.notes" (ngModelChange)="updateIntegrationEdit('notes', $event)"></textarea>
+              </label>
+            </div>
+            <button (click)="saveIntegrationEdit()" [disabled]="submitting()">Änderungen speichern</button>
+          </section>
+        }
+      </div>
+    </section>
+  }
+
+  @if (activeView() === 'insights') {
+    <section class="panel insights-panel">
+      <div class="stats-grid">
+        <article>
+          <h3>{{ productCount() }}</h3>
+          <p>Produkte</p>
+        </article>
+        <article>
+          <h3>{{ serviceCount() }}</h3>
+          <p>Services</p>
+        </article>
+        <article>
+          <h3>{{ peopleCount() }}</h3>
+          <p>People</p>
+        </article>
+        <article>
+          <h3>{{ totalAssignments() }}</h3>
+          <p>Assignments</p>
+        </article>
+        <article>
+          <h3>{{ directProductAssignments() }}</h3>
+          <p>Direkte Produkt-Zuordnungen</p>
+        </article>
+        <article>
+          <h3>{{ serviceAssignments() }}</h3>
+          <p>Service-Zuordnungen</p>
+        </article>
+      </div>
+
+      <div class="focus-row">
+        <label>
+          Fokusprodukt
+          <select [ngModel]="focusProductId()" (ngModelChange)="setFocusProductId($event)">
+            @for (product of products(); track product.id) {
+              <option [value]="product.id">{{ product.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (focusProduct()) {
+        <div class="focus-answer-grid">
+          <article>
+            <h4>Welche Services providen {{ focusProduct()!.name }}?</h4>
+            <p>{{ joinServicesProviding(focusProduct()!.id) }}</p>
+          </article>
+          <article>
+            <h4>Welche Services contributen zu {{ focusProduct()!.name }}?</h4>
+            <p>{{ joinServicesContributing(focusProduct()!.id) }}</p>
+          </article>
+          <article>
+            <h4>Welche Produkte integriert {{ focusProduct()!.name }}?</h4>
+            <p>{{ focusOutgoingIntegrationNames() }}</p>
+          </article>
+          <article>
+            <h4>Wer arbeitet für {{ focusProduct()!.name }}?</h4>
+            <p>{{ focusPeopleSummary() }}</p>
+          </article>
+        </div>
+
+        <div class="network-panel">
+          <div class="row-between">
+            <h3>Relationship Map</h3>
+            <small>{{ focusProduct()!.name }}</small>
+          </div>
+          <svg class="network-map" [attr.viewBox]="insightGraph().viewBox">
+            @for (edge of insightGraph().edges; track edge.from + '-' + edge.to + '-' + edge.label) {
+              @let fromNode = graphNodeById(edge.from);
+              @let toNode = graphNodeById(edge.to);
+              @if (fromNode && toNode) {
+                <line class="network-edge" [attr.x1]="fromNode.x" [attr.y1]="fromNode.y" [attr.x2]="toNode.x" [attr.y2]="toNode.y"></line>
+                <text class="edge-label" [attr.x]="graphEdgeCenterX(edge)" [attr.y]="graphEdgeCenterY(edge)">{{ edge.label }}</text>
+              }
+            }
+            @for (node of insightGraph().nodes; track node.id) {
+              <g class="network-node" [attr.transform]="'translate(' + node.x + ',' + node.y + ')'">
+                <circle [attr.class]="'node-circle ' + node.kind" r="28"></circle>
+                <text class="node-label" text-anchor="middle" y="4">{{ node.label }}</text>
+              </g>
+            }
+          </svg>
+        </div>
+
+        <div class="focus-answer-grid">
+          <article>
+            <h4>People im Kontext</h4>
+            <div class="mini-list">
+              @for (entry of focusPeople(); track entry.person.id) {
+                <div>
+                  <strong>{{ entry.person.fullName }}</strong>
+                  <p>{{ entry.details.join(', ') }}</p>
+                </div>
+              }
+            </div>
+          </article>
+          <article>
+            <h4>Technologien</h4>
+            <p>{{ focusTechnologyNames() }}</p>
+          </article>
+          <article>
+            <h4>Eingehende Integrationen</h4>
+            <p>{{ focusIncomingIntegrationNames() }}</p>
+          </article>
+        </div>
+      }
+    </section>
+  }
+
+  @if (activeView() === 'graphql') {
+    <section class="panel">
+      <h2>GraphQL Explorer (read-only)</h2>
+      <p class="subheading">Endpoint: <code>{{ graphQlUrl }}</code></p>
+      <div class="grid two-col">
+        <label class="span-2">
+          Query
+          <textarea rows="10" [ngModel]="graphqlQuery()" (ngModelChange)="setGraphqlQuery($event)"></textarea>
+        </label>
+      </div>
+      <button (click)="runGraphqlQuery()" [disabled]="submitting()">Query ausführen</button>
+      <pre class="result">{{ graphqlResult() }}</pre>
+
+      <h3>Embedded GraphiQL</h3>
+      <iframe class="explorer" [src]="graphQlExplorerUrl"></iframe>
+    </section>
+  }
+</main>

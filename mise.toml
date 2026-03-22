@@ -1,0 +1,87 @@
+[tools]
+node = "22"
+python = "3.12"
+uv = "latest"
+
+[tasks.install]
+description = "Install all dependencies"
+run = [
+  "npm --prefix typespec install",
+  "npm --prefix frontend install",
+  "uv sync --project backend",
+]
+
+[tasks.typespec]
+description = "Compile TypeSpec to OpenAPI"
+dir = "{{config_root}}"
+run = [
+  "mkdir -p generated",
+  "npm --prefix typespec run compile"
+]
+
+[tasks.frontend-types]
+description = "Generate frontend TypeScript types from OpenAPI"
+depends = ["typespec"]
+dir = "{{config_root}}"
+run = [
+  "npm --prefix frontend run generate:types"
+]
+
+[tasks.backend-contract-models]
+description = "Generate backend Pydantic contract models from OpenAPI"
+depends = ["typespec"]
+dir = "{{config_root}}"
+run = [
+  "mkdir -p backend/app/contracts",
+  "uv run --project backend datamodel-codegen --input generated/openapi.yaml --input-file-type openapi --output backend/app/contracts/contract_models.py --output-model-type pydantic_v2.BaseModel --target-python-version 3.12"
+]
+
+[tasks.generate]
+description = "Run all code generation"
+depends = ["typespec", "frontend-types", "backend-contract-models"]
+run = "echo 'Generation done.'"
+
+[tasks.sync-spec]
+description = "Compile spec and regenerate all contract artifacts"
+depends = ["generate"]
+run = "echo 'Spec sync done.'"
+
+[tasks.backend-dev]
+description = "Run backend in dev mode"
+dir = "{{config_root}}/backend"
+run = "uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000"
+
+[tasks.frontend-dev]
+description = "Run Angular frontend"
+dir = "{{config_root}}/frontend"
+run = "npm run start -- --host 0.0.0.0 --port 4200"
+
+[tasks.dev]
+description = "Run backend and frontend (requires two terminals)"
+run = "echo 'Run: mise run backend-dev and mise run frontend-dev in separate terminals'"
+
+[tasks.docker-up]
+description = "Start full stack with Docker Compose"
+run = "docker compose up --build"
+
+[tasks.docker-db-up]
+description = "Start only PostgreSQL in Docker (recommended for local hot reload)"
+run = "docker compose up -d db"
+
+[tasks.docker-db-down]
+description = "Stop only PostgreSQL container"
+run = "docker compose stop db"
+
+[tasks.docker-down]
+description = "Stop Docker Compose stack"
+run = "docker compose down"
+
+[tasks.db-migrate]
+description = "Run Alembic migrations"
+dir = "{{config_root}}/backend"
+run = "uv run alembic upgrade head"
+
+[tasks.db-revision]
+description = "Create Alembic revision from model changes"
+dir = "{{config_root}}/backend"
+run = "uv run alembic revision --autogenerate -m \"schema update\""
